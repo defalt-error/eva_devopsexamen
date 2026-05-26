@@ -1,0 +1,66 @@
+services:
+
+  mysql:
+    image: mysql:8.4
+    container_name: mysql-citt
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: cittdb
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p=root"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  ventas:
+    build:
+      context: ./back-Ventas_SpringBoot/Springboot-API-REST
+    container_name: ventas-api
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      - DB_ENDPOINT=mysql
+      - DB_PORT=3306
+      - DB_NAME=cittdb
+      - DB_USERNAME=root
+      - DB_PASSWORD=root
+    ports:
+      - "8080:8080" # Expone el puerto 8080 interno de Ventas
+
+  despachos:
+    build:
+      context: ./back-Despachos_SpringBoot/Springboot-API-REST-DESPACHO
+    container_name: despachos-api
+    restart: always
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      - DB_ENDPOINT=mysql
+      - DB_PORT=3306
+      - DB_NAME=cittdb
+      - DB_USERNAME=root
+      - DB_PASSWORD=root
+    ports:
+      - "8081:8081" # <-- CORREGIDO: Va al puerto 8081 interno que definiste en su Dockerfile
+
+  frontend:
+    build:
+      context: ./front_despacho
+    container_name: despacho-front
+    restart: always
+    depends_on:
+      - ventas
+      - despachos
+    ports:
+      - "80:8080" # <-- CORREGIDO: Mapea el puerto 80 externo de AWS al 8080 interno de Nginx (Mínimo Privilegio)
+
+volumes:
+  mysql_data:
