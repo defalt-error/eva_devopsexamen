@@ -5,39 +5,29 @@ import { FormCierreDespacho } from "./FormCierreDespacho";
 
 export const TableDespachos = () => {
   const [despachos, setDespachos] = useState([]);
-  const [openModal, setOpenModal] = useState(false);
-  const [despachoSeleccionado, setDespachoSeleccionado] = useState(null);
 
-  const obtenerDespachos = async () => {
-    try {
-      console.log(
-        "API DESPACHOS:",
-        import.meta.env.VITE_API_DESPACHOS
-      );
-
-      const response = await axios.get(
-        import.meta.env.VITE_API_DESPACHOS,
-        {
-          headers: {
-            "Content-Type": "application/json",
-            Accept: "application/json",
-          },
+  const despacho = async () => {
+      console.log("API DESPACHOS:", import.meta.env.VITE_API_DESPACHOS);
+      console.log("URL:", `${import.meta.env.VITE_API_DESPACHOS}/${despacho.idDespacho}`);
+    await axios
+      .get(import.meta.env.VITE_API_DESPACHOS, {
+        headers:{
+              'Content-Type': 'application/json',
+              'Accept': 'application/json'
         }
-      );
-
-      setDespachos(response.data);
-
-    } catch (error) {
-      console.error(
-        "Error al obtener despachos:",
-        error
-      );
-    }
+      })
+      .then((response) => {
+        console.log(response.data);
+        setDespachos(response.data);
+      });
   };
 
   useEffect(() => {
-    obtenerDespachos();
+    despacho();
   }, []);
+
+  const [openModal, setOpenModal] = useState(false);
+  const [despachoSeleccionado, setDespachoSeleccionado] = useState(null);
 
   const handleAbrirModal = (despacho) => {
     setDespachoSeleccionado(despacho);
@@ -59,49 +49,38 @@ export const TableDespachos = () => {
                   <th className="pr-10">Patente Camión</th>
                   <th className="pr-10">Entregado</th>
                   <th className="pr-10">Intentos de entrega</th>
-                  <th></th>
                 </tr>
               </thead>
-
               <tbody>
-                {despachos.map((despacho) => (
+                {despachos
+               
+                .map((despacho) => (
                   <tr key={despacho.idDespacho}>
-                    <td className="pr-10 py-10">
-                      {despacho.idDespacho}
-                    </td>
-
-                    <td className="pr-10 py-10">
+                    <td className="pr-10 py-10 items-center">{despacho.idDespacho}</td>
+                    <td className="pr-10 py-10  items-center">
                       {despacho.idCompra}
                     </td>
-
-                    <td className="pr-10 py-10">
+                    <td className="pr-10 py-10  items-center">
                       {despacho.direccionCompra}
                     </td>
-
-                    <td className="pr-10 py-10">
+                    <td className="pr-10 py-10  items-center">
                       {despacho.fechaDespacho}
                     </td>
-
-                    <td className="pr-10 py-10">
+                    <td className="pr-10 py-10  items-center">
                       {despacho.patenteCamion}
                     </td>
-
-                    <td className="pr-10 py-10">
+                    <td className="pr-10 py-10  items-center">
                       {despacho.entregado
                         ? "Despacho entregado"
                         : "Despacho pendiente"}
                     </td>
-
-                    <td className="pr-10 py-10">
+                    <td className="pr-10 py-10  items-center">
                       {despacho.intento}
                     </td>
-
                     <td>
                       <button
-                        onClick={() =>
-                          handleAbrirModal(despacho)
-                        }
-                        className="py-1 bg-orange-200 px-8 rounded-xl shadow-md hover:bg-orange-300/70 transition-all duration-300"
+                        onClick={() => handleAbrirModal(despacho)}
+                        className="py-1 bg-orange-200 px-8 rounded-xl shadow-md hover:bg-orange-300/70 transition-all duration-300 "
                       >
                         Cerrar despacho
                       </button>
@@ -113,19 +92,18 @@ export const TableDespachos = () => {
           </div>
         </div>
       </section>
-
       <Modal
-        open={openModal}
         onClose={() => {
           setOpenModal(false);
         }}
+        open={openModal}
       >
         {despachoSeleccionado && (
           <FormCierreDespacho
             despacho={despachoSeleccionado}
             onClose={() => {
-              setOpenModal(false);
-              obtenerDespachos();
+              //onclose es un prop que pasa funciones al modal con el form abierto, por ende al cerrarse, se ejecutan esas 2 funciones
+              setOpenModal(false), despacho();
             }}
           />
         )}
