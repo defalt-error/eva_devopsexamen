@@ -6,27 +6,30 @@ import { FormCierreDespacho } from "./FormCierreDespacho";
 export const TableDespachos = () => {
   const [despachos, setDespachos] = useState([]);
 
-  const despacho = async () => {
-    console.log("API DESPACHOS:", import.meta.env.VITE_API_DESPACHOS);
+  const obtenerDespachos = async () => {
+    try {
+      console.log("API DESPACHOS:", import.meta.env.VITE_API_DESPACHOS);
 
-    await axios
-      .get(import.meta.env.VITE_API_DESPACHOS, {
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-      })
-      .then((response) => {
-        console.log(response.data);
-        setDespachos(response.data);
-      })
-      .catch((error) => {
-        console.error("Error al obtener despachos:", error);
-      });
+      const response = await axios.get(
+        import.meta.env.VITE_API_DESPACHOS,
+        {
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+        }
+      );
+
+      console.log(response.data);
+      setDespachos(response.data);
+
+    } catch (error) {
+      console.error("Error al obtener despachos:", error);
+    }
   };
 
   useEffect(() => {
-    despacho();
+    obtenerDespachos();
   }, []);
 
   const [openModal, setOpenModal] = useState(false);
@@ -115,7 +118,7 @@ export const TableDespachos = () => {
             despacho={despachoSeleccionado}
             onClose={() => {
               setOpenModal(false);
-              despacho();
+              obtenerDespachos();
             }}
           />
         )}
