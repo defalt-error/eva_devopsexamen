@@ -3,7 +3,7 @@ name: Deploy to AWS via Docker Hub
 on:
   push:
     branches:
-      - deploy  # Se ejecuta automáticamente cada vez que guardas en la rama deploy
+      - deploy  # Se ejecuta automáticamente al guardar en la rama deploy
 
 jobs:
   build-and-push:
@@ -18,23 +18,23 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
-      # 1. Compilar y subir Microservicio Despachos (Spring Boot)
+      # 1. Compilar y subir Microservicio Despachos
       - name: Build and Push Despachos
         uses: docker/build-push-action@v5
         with:
-          context: ./back-Despachos_SpringBoot
+          context: ./back-Despachos_SpringBoot/Springboot-API-REST-DESPACHO
           push: true
           tags: ${{ secrets.DOCKER_USERNAME }}/back-despachos:latest
 
-      # 2. Compilar y subir Microservicio Ventas (Spring Boot)
+      # 2. Compilar y subir Microservicio Ventas (Entrando a su carpeta real)
       - name: Build and Push Ventas
         uses: docker/build-push-action@v5
         with:
-          context: ./back-Ventas_SpringBoot
+          context: ./back-Ventas_SpringBoot/Springboot-API-REST
           push: true
           tags: ${{ secrets.DOCKER_USERNAME }}/back-ventas:latest
 
-      # 3. Compilar y subir Frontend (front_despacho)
+      # 3. Compilar y subir Frontend
       - name: Build and Push Frontend
         uses: docker/build-push-action@v5
         with:
@@ -59,7 +59,7 @@ jobs:
             docker compose pull
             docker compose up -d
 
-      # ACTUALIZAR BACKEND (EC2 PRIVADA - SALTANDO POR EL FRONTEND COMO PUENTE)
+      # ACTUALIZAR BACKEND (EC2 PRIVADA - IP 10.0.4.45)
       - name: Deploy Backend via Frontend Jump
         uses: appleboy/ssh-action@v1.0.3
         with:
@@ -69,7 +69,6 @@ jobs:
           script: |
             echo "${{ secrets.SSH_PRIVATE_KEY }}" > private_key.pem
             chmod 400 private_key.pem
-            # Nos conectamos por SSH interno a la IP privada de tu Backend (10.0.4.45)
             ssh -i private_key.pem -o StrictHostKeyChecking=no ec2-user@10.0.4.45 << 'EOF'
               cd /home/ec2-user/backend-innovatech
               echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
