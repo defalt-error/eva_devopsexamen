@@ -46,31 +46,25 @@ jobs:
       - name: Checkout Code for Deploy
         uses: actions/checkout@v4
 
-      # 1. ACTUALIZAR FRONTEND (EC2 PÚBLICA) - USANDO COMANDOS NATIVOS DOCKER
+      # 1. ACTUALIZAR FRONTEND (EC2 PÚBLICA)
       - name: Deploy Frontend
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: ${{ secrets.EC2_FRONTEND_IP }}
+          host: 54.196.128.180
           username: ec2-user
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
             echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
-            
-            # Descargamos la nueva imagen
             docker pull ${{ secrets.DOCKER_USERNAME }}/front-despacho:latest
-            
-            # Detenemos y borramos el contenedor viejo si es que ya existía
             docker stop front-despacho-app || true
             docker rm front-despacho-app || true
-            
-            # Encendemos el nuevo contenedor en el puerto 80
             docker run -d --name front-despacho-app -p 80:80 --restart always ${{ secrets.DOCKER_USERNAME }}/front-despacho:latest
 
-      # 2. ACTUALIZAR BACKEND (EC2 PRIVADA - IP 10.0.4.45)
+      # 2. ACTUALIZAR BACKEND (EC2 PRIVADA) VIA JUMP
       - name: Deploy Backend via Frontend Jump
         uses: appleboy/ssh-action@v1.0.3
         with:
-          host: ${{ secrets.EC2_FRONTEND_IP }}
+          host: 54.196.128.180
           username: ec2-user
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
@@ -80,20 +74,43 @@ jobs:
             ssh -i private_key.pem -o StrictHostKeyChecking=no ec2-user@10.0.4.45 << 'EOF'
               echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
               
-              # Bajar nuevas imágenes
               docker pull ${{ secrets.DOCKER_USERNAME }}/back-despachos:latest
               docker pull ${{ secrets.DOCKER_USERNAME }}/back-ventas:latest
               
-              # Limpiar contenedores viejos del microservicio Despachos
+              # --- LEVANTAR CONTENEDOR DE BASE DE DATOS (MYSQL) ---
+              if [ ! "$(docker ps -q -f name=mysql-db)" ]; then
+                docker stop mysql-db || true
+                docker rm mysql-db || true
+                docker run -d --name mysql-db \
+                  -p 3306:3306 \
+                  -e MYSQL_ROOT_PASSWORD=root \
+                  -e MYSQL_DATABASE=despachos_db \
+                  --restart always \
+                  mysql:8.0
+                echo "Esperando a que MySQL inicie..."
+                sleep 15
+              fi
+              
+              # --- LEVANTAR MICROSERVICIO DESPACHOS ---
               docker stop back-despachos-app || true
               docker rm back-despachos-app || true
+              docker run -d --name back-despachos-app -p 8081:8081 \
+                -e DB_ENDPOINT="10.0.4.45" \
+                -e DB_PORT="3306" \
+                -e DB_NAME="despachos_db" \
+                -e DB_USER="root" \
+                -e DB_PASSWORD="root" \
+                --restart always ${{ secrets.DOCKER_USERNAME }}/back-despachos:latest
               
-              # Limpiar contenedores viejos del microservicio Ventas
+              # --- LEVANTAR MICROSERVICIO VENTAS ---
               docker stop back-ventas-app || true
               docker rm back-ventas-app || true
-              
-              # Levantar microservicios en sus respectivos puertos
-              docker run -d --name back-despachos-app -p 8081:8081 --restart always ${{ secrets.DOCKER_USERNAME }}/back-despachos:latest
-              docker run -d --name back-ventas-app -p 8082:8082 --restart always ${{ secrets.DOCKER_USERNAME }}/back-ventas:latest
+              docker run -d --name back-ventas-app -p 8082:8082 \
+                -e DB_ENDPOINT="10.0.4.45" \
+                -e DB_PORT="3306" \
+                -e DB_NAME="despachos_db" \
+                -e DB_USER="root" \
+                -e DB_PASSWORD="root" \
+                --restart always ${{ secrets.DOCKER_USERNAME }}/back-ventas:latest
             EOF
             rm -f private_key.pem
