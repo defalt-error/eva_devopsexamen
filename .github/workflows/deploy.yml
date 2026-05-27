@@ -77,40 +77,23 @@ jobs:
               docker pull ${{ secrets.DOCKER_USERNAME }}/back-despachos:latest
               docker pull ${{ secrets.DOCKER_USERNAME }}/back-ventas:latest
               
-              # --- LEVANTAR CONTENEDOR DE BASE DE DATOS (MYSQL) ---
-              if [ ! "$(docker ps -q -f name=mysql-db)" ]; then
-                docker stop mysql-db || true
-                docker rm mysql-db || true
-                docker run -d --name mysql-db \
-                  -p 3306:3306 \
-                  -e MYSQL_ROOT_PASSWORD=root \
-                  -e MYSQL_DATABASE=despachos_db \
-                  --restart always \
-                  mysql:8.0
-                echo "Esperando a que MySQL inicie..."
-                sleep 15
-              fi
+              # --- LEVANTAR CONTENEDOR DE BASE DE DATOS (MYSQL) SIN CONDICIONALES ---
+              # Detenemos y borramos si existía algo previo, y lo encendemos de forma limpia
+              docker stop mysql-db || true
+              docker rm mysql-db || true
+              docker run -d --name mysql-db -p 3306:3306 -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=despachos_db --restart always mysql:8.0
+              
+              echo "Esperando 15 segundos a que MySQL inicie el motor de base de datos..."
+              sleep 15
               
               # --- LEVANTAR MICROSERVICIO DESPACHOS ---
               docker stop back-despachos-app || true
               docker rm back-despachos-app || true
-              docker run -d --name back-despachos-app -p 8081:8081 \
-                -e DB_ENDPOINT="10.0.4.45" \
-                -e DB_PORT="3306" \
-                -e DB_NAME="despachos_db" \
-                -e DB_USER="root" \
-                -e DB_PASSWORD="root" \
-                --restart always ${{ secrets.DOCKER_USERNAME }}/back-despachos:latest
+              docker run -d --name back-despachos-app -p 8081:8081 -e DB_ENDPOINT="10.0.4.45" -e DB_PORT="3306" -e DB_NAME="despachos_db" -e DB_USER="root" -e DB_PASSWORD="root" --restart always ${{ secrets.DOCKER_USERNAME }}/back-despachos:latest
               
               # --- LEVANTAR MICROSERVICIO VENTAS ---
               docker stop back-ventas-app || true
               docker rm back-ventas-app || true
-              docker run -d --name back-ventas-app -p 8082:8082 \
-                -e DB_ENDPOINT="10.0.4.45" \
-                -e DB_PORT="3306" \
-                -e DB_NAME="despachos_db" \
-                -e DB_USER="root" \
-                -e DB_PASSWORD="root" \
-                --restart always ${{ secrets.DOCKER_USERNAME }}/back-ventas:latest
+              docker run -d --name back-ventas-app -p 8082:8082 -e DB_ENDPOINT="10.0.4.45" -e DB_PORT="3306" -e DB_NAME="despachos_db" -e DB_USER="root" -e DB_PASSWORD="root" --restart always ${{ secrets.DOCKER_USERNAME }}/back-ventas:latest
             EOF
             rm -f private_key.pem
