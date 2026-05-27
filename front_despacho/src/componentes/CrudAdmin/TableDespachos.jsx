@@ -5,10 +5,15 @@ import { FormCierreDespacho } from "./FormCierreDespacho";
 
 export const TableDespachos = () => {
   const [despachos, setDespachos] = useState([]);
+  const [openModal, setOpenModal] = useState(false);
+  const [despachoSeleccionado, setDespachoSeleccionado] = useState(null);
 
   const obtenerDespachos = async () => {
     try {
-      console.log("API DESPACHOS:", import.meta.env.VITE_API_DESPACHOS);
+      console.log(
+        "API DESPACHOS:",
+        import.meta.env.VITE_API_DESPACHOS
+      );
 
       const response = await axios.get(
         import.meta.env.VITE_API_DESPACHOS,
@@ -20,20 +25,19 @@ export const TableDespachos = () => {
         }
       );
 
-      console.log(response.data);
       setDespachos(response.data);
 
     } catch (error) {
-      console.error("Error al obtener despachos:", error);
+      console.error(
+        "Error al obtener despachos:",
+        error
+      );
     }
   };
 
   useEffect(() => {
     obtenerDespachos();
   }, []);
-
-  const [openModal, setOpenModal] = useState(false);
-  const [despachoSeleccionado, setDespachoSeleccionado] = useState(null);
 
   const handleAbrirModal = (despacho) => {
     setDespachoSeleccionado(despacho);
@@ -55,6 +59,7 @@ export const TableDespachos = () => {
                   <th className="pr-10">Patente Camión</th>
                   <th className="pr-10">Entregado</th>
                   <th className="pr-10">Intentos de entrega</th>
+                  <th></th>
                 </tr>
               </thead>
 
@@ -93,7 +98,9 @@ export const TableDespachos = () => {
 
                     <td>
                       <button
-                        onClick={() => handleAbrirModal(despacho)}
+                        onClick={() =>
+                          handleAbrirModal(despacho)
+                        }
                         className="py-1 bg-orange-200 px-8 rounded-xl shadow-md hover:bg-orange-300/70 transition-all duration-300"
                       >
                         Cerrar despacho
@@ -108,10 +115,10 @@ export const TableDespachos = () => {
       </section>
 
       <Modal
+        open={openModal}
         onClose={() => {
           setOpenModal(false);
         }}
-        open={openModal}
       >
         {despachoSeleccionado && (
           <FormCierreDespacho
