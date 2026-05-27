@@ -3,7 +3,7 @@ name: Deploy to AWS via Docker Hub
 on:
   push:
     branches:
-      - deploy  # Se ejecuta automáticamente al guardar en la rama deploy
+      - deploy
 
 jobs:
   build-and-push:
@@ -18,7 +18,6 @@ jobs:
           username: ${{ secrets.DOCKER_USERNAME }}
           password: ${{ secrets.DOCKER_PASSWORD }}
 
-      # 1. Compilar y subir Microservicio Despachos
       - name: Build and Push Despachos
         uses: docker/build-push-action@v5
         with:
@@ -26,7 +25,6 @@ jobs:
           push: true
           tags: ${{ secrets.DOCKER_USERNAME }}/back-despachos:latest
 
-      # 2. Compilar y subir Microservicio Ventas (Entrando a su carpeta real)
       - name: Build and Push Ventas
         uses: docker/build-push-action@v5
         with:
@@ -34,7 +32,6 @@ jobs:
           push: true
           tags: ${{ secrets.DOCKER_USERNAME }}/back-ventas:latest
 
-      # 3. Compilar y subir Frontend
       - name: Build and Push Frontend
         uses: docker/build-push-action@v5
         with:
@@ -46,7 +43,10 @@ jobs:
     needs: build-and-push
     runs-on: ubuntu-latest
     steps:
-      # ACTUALIZAR FRONTEND (EC2 PÚBLICA)
+      - name: Checkout Code for Deploy
+        uses: actions/checkout@v4
+
+      # 1. ACTUALIZAR FRONTEND (EC2 PÚBLICA) - USANDO COMANDOS NATIVOS DOCKER
       - name: Deploy Frontend
         uses: appleboy/ssh-action@v1.0.3
         with:
@@ -54,12 +54,19 @@ jobs:
           username: ec2-user
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
-            cd /home/ec2-user/frontend-innovatech
             echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
-            docker compose pull
-            docker compose up -d
+            
+            # Descargamos la nueva imagen
+            docker pull ${{ secrets.DOCKER_USERNAME }}/front-despacho:latest
+            
+            # Detenemos y borramos el contenedor viejo si es que ya existía
+            docker stop front-despacho-app || true
+            docker rm front-despacho-app || true
+            
+            # Encendemos el nuevo contenedor en el puerto 80
+            docker run -d --name front-despacho-app -p 80:80 --restart always ${{ secrets.DOCKER_USERNAME }}/front-despacho:latest
 
-      # ACTUALIZAR BACKEND (EC2 PRIVADA - IP 10.0.4.45)
+      # 2. ACTUALIZAR BACKEND (EC2 PRIVADA - IP 10.0.4.45)
       - name: Deploy Backend via Frontend Jump
         uses: appleboy/ssh-action@v1.0.3
         with:
@@ -69,10 +76,24 @@ jobs:
           script: |
             echo "${{ secrets.SSH_PRIVATE_KEY }}" > private_key.pem
             chmod 400 private_key.pem
+            
             ssh -i private_key.pem -o StrictHostKeyChecking=no ec2-user@10.0.4.45 << 'EOF'
-              cd /home/ec2-user/backend-innovatech
               echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
-              docker compose pull
-              docker compose up -d
+              
+              # Bajar nuevas imágenes
+              docker pull ${{ secrets.DOCKER_USERNAME }}/back-despachos:latest
+              docker pull ${{ secrets.DOCKER_USERNAME }}/back-ventas:latest
+              
+              # Limpiar contenedores viejos del microservicio Despachos
+              docker stop back-despachos-app || true
+              docker rm back-despachos-app || true
+              
+              # Limpiar contenedores viejos del microservicio Ventas
+              docker stop back-ventas-app || true
+              docker rm back-ventas-app || true
+              
+              # Levantar microservicios en sus respectivos puertos
+              docker run -d --name back-despachos-app -p 8081:8081 --restart always ${{ secrets.DOCKER_USERNAME }}/back-despachos:latest
+              docker run -d --name back-ventas-app -p 8082:8082 --restart always ${{ secrets.DOCKER_USERNAME }}/back-ventas:latest
             EOF
             rm -f private_key.pem
