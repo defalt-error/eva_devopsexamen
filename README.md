@@ -1,10 +1,10 @@
-# Proyecto DevOps – Sistema de Ventas y Despachos 🚀
+# Proyecto DevOps – Sistema de Ventas y Despachos 
 
 Este proyecto implementa una arquitectura moderna basada en microservicios para la empresa Innovatech Chile, utilizando herramientas DevOps, contenerización con Docker y despliegue automatizado en AWS EC2.
 
 ---
 
-# Integrantes 👥
+# Integrantes 
 
 * José Tomás Quiero Escobar
 * Damián (`dvmsndvl`)
@@ -14,7 +14,7 @@ Este proyecto implementa una arquitectura moderna basada en microservicios para 
 
 ---
 
-# Descripción General del Proyecto 📝
+# Descripción General del Proyecto 
 
 La solución está basada en una arquitectura desacoplada de microservicios, permitiendo una administración independiente de cada componente del sistema.
 
@@ -32,9 +32,9 @@ El objetivo principal es administrar procesos de ventas y despachos mediante una
 
 ---
 
-# Componentes Principales de la Solución 🔩
+# Componentes Principales de la Solución 
 
-## 1. Frontend Web (`front_despacho`) 💻
+## 1. Frontend Web (`front_despacho`) 
 
 ### Tecnologías
 
@@ -57,7 +57,7 @@ El objetivo principal es administrar procesos de ventas y despachos mediante una
 
 ---
 
-## 2. Microservicio de Ventas (`back-Ventas_SpringBoot`) ☕
+## 2. Microservicio de Ventas (`back-Ventas_SpringBoot`) 
 
 ### Tecnologías
 
@@ -80,7 +80,7 @@ El objetivo principal es administrar procesos de ventas y despachos mediante una
 
 ---
 
-## 3. Microservicio de Despachos (`back-Despachos_SpringBoot`) ☕
+## 3. Microservicio de Despachos (`back-Despachos_SpringBoot`) 
 
 ### Tecnologías
 
@@ -101,7 +101,7 @@ El objetivo principal es administrar procesos de ventas y despachos mediante una
 
 ---
 
-## 4. Base de Datos 🗄️
+## 4. Base de Datos 
 
 ### Motor
 
@@ -119,7 +119,7 @@ El objetivo principal es administrar procesos de ventas y despachos mediante una
 
 ---
 
-# Arquitectura General del Sistema 🏗️
+# Arquitectura General del Sistema 
 
 La arquitectura sigue una estructura basada en microservicios desacoplados:
 
@@ -136,7 +136,7 @@ El usuario accede al frontend desde el navegador. Nginx recibe las solicitudes y
 
 ---
 
-# Tecnologías Utilizadas 🛠️
+# Tecnologías Utilizadas 
 
 | Área     | Tecnologías                                               |
 | -------- | --------------------------------------------------------- |
@@ -148,7 +148,7 @@ El usuario accede al frontend desde el navegador. Nginx recibe las solicitudes y
 
 ---
 
-# Estructura del Repositorio 📁
+# Estructura del Repositorio 
 
 ```text
 /
@@ -161,7 +161,7 @@ El usuario accede al frontend desde el navegador. Nginx recibe las solicitudes y
 
 ---
 
-# Variables de Entorno ⚙️
+# Variables de Entorno 
 
 Los servicios utilizan variables de entorno para conectarse a la base de datos:
 
@@ -176,7 +176,7 @@ environment:
 
 ---
 
-# Gestión del Stack con Docker Compose 🐋
+# Gestión del Stack con Docker Compose 
 
 ## Levantar todos los servicios
 
@@ -205,7 +205,7 @@ docker ps
 
 ---
 
-# Configuración de Nginx como Reverse Proxy 🔀
+# Configuración de Nginx como Reverse Proxy 
 
 Nginx centraliza el acceso al sistema y evita problemas de CORS.
 
@@ -231,7 +231,7 @@ server {
 
 ---
 
-# Automatización CI/CD con GitHub Actions 🔄
+# Automatización CI/CD con GitHub Actions 
 
 El pipeline automatiza:
 
@@ -254,7 +254,7 @@ El pipeline automatiza:
 
 ---
 
-# Operaciones en AWS EC2 ☁️
+# Operaciones en AWS EC2 
 
 ## Conexión SSH
 
@@ -284,7 +284,7 @@ curl localhost:8081/api/v1/despachos
 
 ---
 
-# Troubleshooting 🛠️
+# Troubleshooting 
 
 ## 1. Error 502 Bad Gateway en Nginx
 
@@ -333,7 +333,7 @@ Las variables `${DB_ENDPOINT}` y `${DB_PORT}` no eran reconocidas correctamente.
 
 ---
 
-# Funcionamiento General del Sistema 📈
+# Funcionamiento General del Sistema 
 
 1. El usuario ingresa mediante la IP pública del servidor.
 2. Nginx recibe las solicitudes HTTP.
@@ -345,9 +345,9 @@ Las variables `${DB_ENDPOINT}` y `${DB_PORT}` no eran reconocidas correctamente.
 
 ---
 
-# Endpoints Disponibles 📌
+# Endpoints Disponibles 
 
-## Módulo Ventas 🛒
+## Módulo Ventas 
 
 ### Obtener ventas
 
@@ -375,7 +375,7 @@ DELETE /api/v1/ventas/{id}
 
 ---
 
-## Módulo Despachos 📦
+## Módulo Despachos 
 
 ### Obtener despachos
 
@@ -403,7 +403,7 @@ DELETE /api/v1/despachos/{id}
 
 ---
 
-# Conclusión 🏁
+# Conclusión 
 
 El proyecto logra implementar exitosamente una arquitectura moderna basada en prácticas DevOps.
 
