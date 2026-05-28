@@ -6,12 +6,17 @@ Este proyecto implementa una arquitectura moderna basada en microservicios para 
 
 # Integrantes 
 
-* José Tomás Quiero Escobar
-* Damián (`dvmsndvl`)
-* Docente: Miguel David Acuña Narváez
-* Asignatura: Introducción a Herramientas DevOps 304D
-* Institución: Duoc UC
+* José Quiero 
+* Damián Sandoval
 
+#Asignatura
+ Introducción a Herramientas DevOps 304D
+
+#Institución
+ Duoc UC
+
+#Docente
+ Miguel David Acuña Narváez
 ---
 
 # Descripción General del Proyecto 
