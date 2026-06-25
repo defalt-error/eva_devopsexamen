@@ -6,7 +6,7 @@ Este proyecto implementa una arquitectura moderna basada en microservicios para 
 
 # Integrantes 
 
-* José Quiero 
+* José tomas Quiero 
 * Damián Sandoval
 
 #Asignatura
