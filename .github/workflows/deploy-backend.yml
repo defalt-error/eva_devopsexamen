@@ -24,6 +24,16 @@ jobs:
         id: login-ecr
         uses: aws-actions/amazon-ecr-login@v2
 
+      - name: Get AWS Account ID
+        id: get-account-id
+        run: |
+          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          echo "account_id=$ACCOUNT_ID" >> $GITHUB_OUTPUT
+
+      - name: Replace Account ID in task definition
+        run: |
+          sed -i "s/241843264835/${{ steps.get-account-id.outputs.account_id }}/g" task-definition-backend.json
+
       # --- BUILD AND PUSH IMAGES ---
       - name: Build, tag, and push Ventas image to Amazon ECR
         uses: docker/build-push-action@v5
