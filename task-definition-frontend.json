@@ -1,0 +1,31 @@
+{
+  "family": "despachos-frontend",
+  "networkMode": "awsvpc",
+  "executionRoleArn": "arn:aws:iam::241843264835:role/LabRole",
+  "taskRoleArn": "arn:aws:iam::241843264835:role/LabRole",
+  "containerDefinitions": [
+    {
+      "name": "frontend",
+      "image": "241843264835.dkr.ecr.us-east-1.amazonaws.com/despachos-frontend:latest",
+      "essential": true,
+      "portMappings": [
+        {
+          "containerPort": 8080,
+          "hostPort": 8080,
+          "protocol": "tcp"
+        }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/despachos",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "frontend"
+        }
+      }
+    }
+  ],
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "256",
+  "memory": "512"
+}

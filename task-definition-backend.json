@@ -1,0 +1,89 @@
+{
+  "family": "despachos-backend",
+  "networkMode": "awsvpc",
+  "executionRoleArn": "arn:aws:iam::241843264835:role/LabRole",
+  "taskRoleArn": "arn:aws:iam::241843264835:role/LabRole",
+  "containerDefinitions": [
+    {
+      "name": "mysql",
+      "image": "mysql:8.4",
+      "essential": true,
+      "portMappings": [
+        {
+          "containerPort": 3306,
+          "hostPort": 3306,
+          "protocol": "tcp"
+        }
+      ],
+      "environment": [
+        {"name": "MYSQL_ROOT_PASSWORD", "value": "root"},
+        {"name": "MYSQL_DATABASE", "value": "cittdb"}
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/despachos",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "mysql"
+        }
+      }
+    },
+    {
+      "name": "ventas",
+      "image": "241843264835.dkr.ecr.us-east-1.amazonaws.com/ventas-backend:latest",
+      "essential": true,
+      "portMappings": [
+        {
+          "containerPort": 8080,
+          "hostPort": 8080,
+          "protocol": "tcp"
+        }
+      ],
+      "environment": [
+        {"name": "DB_ENDPOINT", "value": "127.0.0.1"},
+        {"name": "DB_PORT", "value": "3306"},
+        {"name": "DB_NAME", "value": "cittdb"},
+        {"name": "DB_USERNAME", "value": "root"},
+        {"name": "DB_PASSWORD", "value": "root"}
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/despachos",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "ventas"
+        }
+      }
+    },
+    {
+      "name": "despachos",
+      "image": "241843264835.dkr.ecr.us-east-1.amazonaws.com/despachos-backend:latest",
+      "essential": true,
+      "portMappings": [
+        {
+          "containerPort": 8081,
+          "hostPort": 8081,
+          "protocol": "tcp"
+        }
+      ],
+      "environment": [
+        {"name": "DB_ENDPOINT", "value": "127.0.0.1"},
+        {"name": "DB_PORT", "value": "3306"},
+        {"name": "DB_NAME", "value": "cittdb"},
+        {"name": "DB_USERNAME", "value": "root"},
+        {"name": "DB_PASSWORD", "value": "root"}
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/despachos",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "despachos"
+        }
+      }
+    }
+  ],
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "1024",
+  "memory": "2048"
+}

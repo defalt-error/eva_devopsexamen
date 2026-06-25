@@ -1,4 +1,4 @@
-name: Deploy Frontend to AWS
+name: Deploy Frontend to AWS ECS
 
 on:
   push:
@@ -6,38 +6,44 @@ on:
       - deploy
 
 jobs:
-  build-and-push-front:
+  deploy-front:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Login to Docker Hub
-        uses: docker/login-action@v3
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
         with:
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
 
-      - name: Build and Push Frontend Image
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, tag, and push Frontend image to Amazon ECR
+        id: build-frontend
         uses: docker/build-push-action@v5
         with:
           context: ./front_despacho
           push: true
-          tags: ${{ secrets.DOCKER_USERNAME }}/front-despacho:latest
+          tags: ${{ steps.login-ecr.outputs.registry }}/despachos-frontend:latest
 
-  deploy-front:
-    needs: build-and-push-front
-    runs-on: ubuntu-latest
-    steps:
-      - name: Deploy Frontend via SSH
-        uses: appleboy/ssh-action@v1.0.3
+      - name: Fill in the new image ID in the Frontend ECS task definition
+        id: render-frontend
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
         with:
-          host: 54.196.128.180
-          username: ec2-user
-          key: ${{ secrets.SSH_PRIVATE_KEY }}
-          script: |
-            echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
-            docker pull ${{ secrets.DOCKER_USERNAME }}/front-despacho:latest
-            docker stop front-despacho-app || true
-            docker rm front-despacho-app || true
-            docker run -d --name front-despacho-app -p 80:80 --restart always ${{ secrets.DOCKER_USERNAME }}/front-despacho:latest
+          task-definition: task-definition-frontend.json
+          container-name: frontend
+          image: ${{ steps.login-ecr.outputs.registry }}/despachos-frontend:latest
+
+      - name: Deploy Frontend ECS task definition
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render-frontend.outputs.task-definition }}
+          service: frontend-service
+          cluster: despachos-cluster
+          wait-for-service-stability: true
