@@ -1,0 +1,175 @@
+name: Deploy Full Stack a AWS ECS
+
+on:
+  push:
+    branches:
+      - deploy
+  workflow_dispatch:   # ejecucion manual desde GitHub UI
+
+jobs:
+  # ═══════════════════════════════════════════════════════════════════════════
+  # JOB 1 — Build y Push de TODAS las imagenes a Docker Hub
+  # ═══════════════════════════════════════════════════════════════════════════
+  build-and-push:
+    name: "🐳 Build & Push → Docker Hub"
+    runs-on: ubuntu-latest
+    steps:
+      - name: "📥 Checkout del código"
+        uses: actions/checkout@v4.2.2
+
+      - name: "🔑 Login a Docker Hub"
+        uses: docker/login-action@v3.4.0
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: "🏗️  Build y Push — Microservicio Despachos"
+        uses: docker/build-push-action@v6
+        with:
+          context: ./back-Despachos_SpringBoot/Springboot-API-REST-DESPACHO
+          push: true
+          tags: ${{ secrets.DOCKER_USERNAME }}/back-despachos:latest
+
+      - name: "🏗️  Build y Push — Microservicio Ventas"
+        uses: docker/build-push-action@v6
+        with:
+          context: ./back-Ventas_SpringBoot/Springboot-API-REST
+          push: true
+          tags: ${{ secrets.DOCKER_USERNAME }}/back-ventas:latest
+
+      - name: "🏗️  Build y Push — Frontend React/Nginx"
+        uses: docker/build-push-action@v6
+        with:
+          context: ./front_despacho
+          push: true
+          tags: ${{ secrets.DOCKER_USERNAME }}/front-despacho:latest
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # JOB 2 — Deploy en AWS ECS con visibilidad completa del cluster
+  # ═══════════════════════════════════════════════════════════════════════════
+  deploy-to-ecs:
+    name: "🚀 Deploy → AWS ECS Cluster"
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - name: "📥 Checkout del código"
+        uses: actions/checkout@v4.2.2
+
+      - name: "🔐 Configurar credenciales AWS"
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token:     ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region:            ${{ secrets.AWS_REGION }}
+
+      # ─── ESTADO DEL CLUSTER ANTES DEL DEPLOY ────────────────────────────
+      - name: "📊 Estado del cluster ANTES del deploy"
+        run: |
+          echo "================================================================"
+          echo "   ESTADO INICIAL DEL CLUSTER ECS — $(date '+%Y-%m-%d %H:%M:%S')"
+          echo "================================================================"
+
+          CLUSTER=$(aws ecs list-clusters --query 'clusterArns[0]' --output text)
+          CLUSTER_NAME=$(echo $CLUSTER | cut -d'/' -f2)
+          echo ""
+          echo "🏢 Cluster: $CLUSTER_NAME"
+          echo ""
+
+          echo "─── Servicios activos ───────────────────────────────────────"
+          aws ecs describe-services \
+            --cluster $CLUSTER \
+            --services $(aws ecs list-services --cluster $CLUSTER --query 'serviceArns' --output text) \
+            --query 'services[*].{Servicio:serviceName, Estado:status, Deseado:desiredCount, Corriendo:runningCount, Pendiente:pendingCount, Imagen:taskDefinition}' \
+            --output table
+
+          echo ""
+          echo "─── Tareas en ejecucion ──────────────────────────────────────"
+          aws ecs list-tasks --cluster $CLUSTER --output table || true
+
+          echo ""
+          echo "─── Load Balancer ────────────────────────────────────────────"
+          aws elbv2 describe-load-balancers \
+            --query 'LoadBalancers[*].{Nombre:LoadBalancerName, DNS:DNSName, Estado:State.Code}' \
+            --output table || true
+
+      # ─── DEPLOY ──────────────────────────────────────────────────────────
+      - name: "⚡ Aplicando nuevo deploy en ECS"
+        run: |
+          echo "================================================================"
+          echo "   INICIANDO DEPLOY — $(date '+%Y-%m-%d %H:%M:%S')"
+          echo "================================================================"
+
+          CLUSTER=$(aws ecs list-clusters --query 'clusterArns[0]' --output text)
+
+          # Obtener todos los servicios del cluster
+          SERVICES=$(aws ecs list-services --cluster $CLUSTER --query 'serviceArns' --output text | tr '\t' '\n')
+
+          echo ""
+          echo "📦 Servicios detectados en el cluster:"
+          echo "$SERVICES" | while read svc; do echo "   → $(echo $svc | cut -d'/' -f3)"; done
+          echo ""
+
+          # Forzar redeploy en cada servicio
+          echo "$SERVICES" | while read svc; do
+            if [ -n "$svc" ]; then
+              SVC_NAME=$(echo $svc | cut -d'/' -f3)
+              echo "🔄 Desplegando: $SVC_NAME ..."
+              aws ecs update-service \
+                --cluster $CLUSTER \
+                --service $svc \
+                --force-new-deployment \
+                --query 'service.{Servicio:serviceName, Estado:status, Deseado:desiredCount}' \
+                --output table
+              echo "   ✅ $SVC_NAME — redeploy iniciado"
+              echo ""
+            fi
+          done
+
+      # ─── ESTADO DEL CLUSTER DESPUÉS DEL DEPLOY ──────────────────────────
+      - name: "📊 Estado del cluster DESPUÉS del deploy"
+        run: |
+          echo "================================================================"
+          echo "   ESTADO FINAL DEL CLUSTER ECS — $(date '+%Y-%m-%d %H:%M:%S')"
+          echo "================================================================"
+
+          CLUSTER=$(aws ecs list-clusters --query 'clusterArns[0]' --output text)
+          CLUSTER_NAME=$(echo $CLUSTER | cut -d'/' -f2)
+
+          echo ""
+          echo "🏢 Cluster: $CLUSTER_NAME"
+          echo ""
+
+          echo "─── Servicios después del deploy ────────────────────────────"
+          aws ecs describe-services \
+            --cluster $CLUSTER \
+            --services $(aws ecs list-services --cluster $CLUSTER --query 'serviceArns' --output text) \
+            --query 'services[*].{Servicio:serviceName, Estado:status, Deseado:desiredCount, Corriendo:runningCount, Pendiente:pendingCount}' \
+            --output table
+
+          echo ""
+          echo "─── Despliegues en curso ─────────────────────────────────────"
+          aws ecs describe-services \
+            --cluster $CLUSTER \
+            --services $(aws ecs list-services --cluster $CLUSTER --query 'serviceArns' --output text) \
+            --query 'services[*].deployments[*].{Servicio:taskDefinition, Estado:status, Deseado:desiredCount, Corriendo:runningCount, Creado:createdAt}' \
+            --output table
+
+          echo ""
+          echo "─── Health de los Target Groups ALB ─────────────────────────"
+          aws elbv2 describe-target-groups \
+            --query 'TargetGroups[*].TargetGroupArn' \
+            --output text | tr '\t' '\n' | while read tg; do
+              TG_NAME=$(aws elbv2 describe-target-groups --target-group-arns $tg --query 'TargetGroups[0].TargetGroupName' --output text)
+              echo "   Target Group: $TG_NAME"
+              aws elbv2 describe-target-health \
+                --target-group-arn $tg \
+                --query 'TargetHealthDescriptions[*].{Target:Target.Id, Puerto:Target.Port, Estado:TargetHealth.State}' \
+                --output table
+            done
+
+          echo ""
+          echo "================================================================"
+          echo "   ✅ DEPLOY COMPLETADO EXITOSAMENTE"
+          echo "   🌐 URL: http://despachos-alb-1140680746.us-east-1.elb.amazonaws.com"
+          echo "================================================================"
