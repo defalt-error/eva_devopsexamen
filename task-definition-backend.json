@@ -26,6 +26,13 @@
           "awslogs-region": "us-east-1",
           "awslogs-stream-prefix": "mysql"
         }
+      },
+      "healthCheck": {
+        "command": ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -proot || exit 1"],
+        "interval": 10,
+        "timeout": 5,
+        "retries": 10,
+        "startPeriod": 30
       }
     },
     {
@@ -53,7 +60,13 @@
           "awslogs-region": "us-east-1",
           "awslogs-stream-prefix": "ventas"
         }
-      }
+      },
+      "dependsOn": [
+        {
+          "containerName": "mysql",
+          "condition": "HEALTHY"
+        }
+      ]
     },
     {
       "name": "despachos",
@@ -80,7 +93,13 @@
           "awslogs-region": "us-east-1",
           "awslogs-stream-prefix": "despachos"
         }
-      }
+      },
+      "dependsOn": [
+        {
+          "containerName": "mysql",
+          "condition": "HEALTHY"
+        }
+      ]
     }
   ],
   "requiresCompatibilities": ["FARGATE"],
