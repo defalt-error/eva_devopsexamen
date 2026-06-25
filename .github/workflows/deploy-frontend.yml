@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - deploy
+  workflow_dispatch:   # permite ejecutar manualmente desde GitHub UI
 
 jobs:
   # ─── JOB 1: Build & Push imagen frontend a Docker Hub ─────────────────────
