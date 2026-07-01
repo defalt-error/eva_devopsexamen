@@ -1,6 +1,6 @@
 # Proyecto DevOps – Sistema de Ventas y Despachos 
 
-Este proyecto implementa una arquitectura moderna basada en microservicios para la empresa Innovatech Chile, utilizando herramientas DevOps, contenerización con Docker y despliegue automatizado en AWS EC2.
+Este proyecto implementa una arquitectura moderna basada en microservicios contenerizados para la empresa Innovatech Chile, utilizando herramientas DevOps, contenerización con Docker, pruebas unitarias automatizadas y despliegue continuo en **AWS ECS Fargate** a través de **GitHub Actions**.
 
 ---
 
@@ -9,31 +9,31 @@ Este proyecto implementa una arquitectura moderna basada en microservicios para 
 * José Quiero 
 * Damián Sandoval
 
-#Asignatura
- Introducción a Herramientas DevOps 304D
+# Asignatura
+Introducción a Herramientas DevOps 304D
 
-#Institución
- Duoc UC
+# Institución
+Duoc UC
 
-#Docente
- Miguel David Acuña Narváez
+# Docente
+Miguel David Acuña Narváez
+
 ---
 
 # Descripción General del Proyecto 
 
-La solución está basada en una arquitectura desacoplada de microservicios, permitiendo una administración independiente de cada componente del sistema.
+La solución está basada en una arquitectura desacoplada de microservicios, permitiendo una administración y escalabilidad independiente de cada componente del sistema.
 
 El sistema utiliza:
+* **Backend** desarrollado con Java 17 y Spring Boot 3.
+* **Frontend** moderno construido con React + Vite.
+* **Base de datos** relacional MySQL.
+* **Nginx** como Reverse Proxy y servidor estático del Frontend.
+* **Docker y Docker Compose** para la contenerización y el desarrollo local con redes aisladas.
+* **GitHub Actions** para el pipeline de CI/CD (Compilación, Pruebas Unitarias Automatizadas, Push a ECR y Despliegue en ECS).
+* **AWS ECS Fargate** como orquestador serverless en la nube, con una arquitectura de red segura (VPC, Subredes públicas y privadas, ALB y Grupos de Seguridad).
 
-* Backend desarrollado con Java y Spring Boot.
-* Frontend moderno construido con React + Vite.
-* Base de datos relacional MySQL.
-* Nginx como Reverse Proxy.
-* Docker y Docker Compose para contenerización.
-* GitHub Actions para integración y despliegue continuo.
-* AWS EC2 como infraestructura cloud.
-
-El objetivo principal es administrar procesos de ventas y despachos mediante una plataforma escalable, automatizada y preparada para entornos productivos.
+El objetivo principal es administrar procesos de ventas y despachos mediante una plataforma altamente disponible, automatizada y escalable.
 
 ---
 
@@ -42,378 +42,156 @@ El objetivo principal es administrar procesos de ventas y despachos mediante una
 ## 1. Frontend Web (`front_despacho`) 
 
 ### Tecnologías
-
-* React
-* Vite
-* Axios
-* Nginx
+* React, Vite, Axios, Nginx
 
 ### Puerto de ejecución
-
 * Local: `5173`
-* Producción mediante Nginx: `80`
+* Producción/Docker: Mapeo interno del puerto `8080` de Nginx expuesto al puerto `80` externo.
 
 ### Responsabilidades
-
-* Mostrar la interfaz gráfica del sistema.
-* Visualizar ventas y despachos.
-* Consumir APIs REST.
-* Gestionar interacción dinámica del usuario.
+* Mostrar la interfaz gráfica interactiva y responsiva del sistema.
+* Consumir las APIs del backend mediante llamadas REST (Axios).
 
 ---
 
 ## 2. Microservicio de Ventas (`back-Ventas_SpringBoot`) 
 
 ### Tecnologías
-
-* Java 17
-* Spring Boot 3
-* Spring Data JPA
-* Hibernate
-* Maven
+* Java 17, Spring Boot 3, Spring Data JPA, Hibernate, Maven
 
 ### Configuración
-
 * Puerto: `8080`
 * Endpoint Base: `/api/v1/ventas`
 
 ### Responsabilidades
-
-* CRUD de ventas.
-* Gestión del núcleo comercial.
-* Persistencia de datos en MySQL.
+* CRUD de ventas, lógica comercial y persistencia de transacciones en la base de datos relacional.
+* Pruebas Unitarias de servicios e integraciones mockeadas.
 
 ---
 
 ## 3. Microservicio de Despachos (`back-Despachos_SpringBoot`) 
 
 ### Tecnologías
-
-* Java 17
-* Spring Boot 3
+* Java 17, Spring Boot 3, Spring Data JPA, Hibernate, Maven
 
 ### Configuración
-
 * Puerto: `8081`
 * Endpoint Base: `/api/v1/despachos`
 
 ### Responsabilidades
-
-* CRUD de despachos.
-* Gestión logística.
-* Actualización de estados de envío.
-* Administración de rutas y entregas.
+* CRUD de despachos, control de estados de logística y asignación de despachos a ventas.
 
 ---
 
 ## 4. Base de Datos 
 
 ### Motor
-
-* MySQL 8.4
-
-### Configuración
-
-* Puerto: `3306`
-* Nombre del contenedor: `mysql-citt`
-
-### Función
-
-* Almacenamiento centralizado de la información.
-* Persistencia relacional de ventas y despachos.
+* MySQL 8.4 (Puerto `3306`)
 
 ---
 
 # Arquitectura General del Sistema 
 
-La arquitectura sigue una estructura basada en microservicios desacoplados:
+La arquitectura en la nube está diseñada sobre una infraestructura segura y redundante en **Amazon Web Services (AWS)**:
 
 ```text
-Cliente Web
-   ↓
-Nginx Reverse Proxy
-   ↓
-Microservicio Ventas ─── MySQL
-Microservicio Despachos ─ MySQL
+       [ Navegador del Cliente ]
+                  │
+                  ▼ (Puerto HTTP 80)
+       [ Application Load Balancer (ALB) ]
+                  │
+        ┌─────────┴─────────┐
+        ▼                   ▼
+[ Task: Frontend ]   [ Task: Backend ]
+    (Nginx:8080)       (Ventas:8080 / Despachos:8081)
+        │                   │
+        │                   ▼
+        └───────────────► [ MySQL Database ]
+                            (Puerto 3306)
 ```
 
-El usuario accede al frontend desde el navegador. Nginx recibe las solicitudes y las redirige internamente a los microservicios correspondientes.
+### Detalles de la infraestructura en AWS:
+1. **VPC Personalizada:** Segmentada en 4 subredes (2 públicas para el ALB y el NAT Gateway, y 2 privadas para las tareas de ECS y la Base de Datos).
+2. **AWS ECS Fargate:** Ejecución serverless de los contenedores para evitar la administración de servidores EC2, mejorando la escalabilidad y disponibilidad.
+3. **Application Load Balancer (ALB):** Recibe las peticiones HTTP del exterior en el puerto 80 y las enruta a las tareas correspondientes mediante reglas de ruta (`/` al Frontend, y `/api/v1/*` al Backend).
+4. **Mínimo Privilegio (Security Groups):** El ALB solo acepta tráfico en el puerto 80 desde internet. Las tareas de ECS solo aceptan tráfico en sus respectivos puertos desde el grupo de seguridad del ALB. La base de datos MySQL solo acepta conexiones entrantes en el puerto 3306 desde el grupo de seguridad de las tareas de ECS.
 
 ---
 
 # Tecnologías Utilizadas 
 
-| Área     | Tecnologías                                               |
-| -------- | --------------------------------------------------------- |
-| Backend  | Java 17, Spring Boot 3, Spring Data JPA, Hibernate, Maven |
-| Frontend | React, Vite, Axios, Nginx                                 |
-| DevOps   | Docker, Docker Compose, GitHub Actions                    |
-| Cloud    | AWS EC2 Ubuntu Server                                     |
-| Database | MySQL 8.4                                                 |
+| Área | Tecnologías |
+| --- | --- |
+| **Backend** | Java 17, Spring Boot 3, Spring Data JPA, Hibernate, Maven, H2 (Pruebas) |
+| **Frontend** | React, Vite, Axios, Nginx |
+| **DevOps** | Docker, Docker Compose (con Redes y Volúmenes), GitHub Actions |
+| **Cloud** | AWS ECS (Fargate), AWS ECR, AWS ALB, VPC, CloudWatch |
+| **Database** | MySQL 8.4 |
 
 ---
 
-# Estructura del Repositorio 
+# Gestión del Stack en Desarrollo Local 
 
-```text
-/
-├── back-Ventas_SpringBoot/
-├── back-Despachos_SpringBoot/
-├── front_despacho/
-├── docker-compose.yml
-└── .github/workflows/
-```
+Para levantar el entorno completo localmente se utiliza Docker Compose, configurado con un volumen persistente para la base de datos y una red bridge interna aislada (`despachos_net`).
 
----
-
-# Variables de Entorno 
-
-Los servicios utilizan variables de entorno para conectarse a la base de datos:
-
-```yaml
-environment:
-  DB_ENDPOINT: mysql
-  DB_PORT: 3306
-  DB_NAME: cittdb
-  DB_USERNAME: root
-  DB_PASSWORD: root
-```
-
----
-
-# Gestión del Stack con Docker Compose 
-
-## Levantar todos los servicios
-
+## Levantar todos los servicios:
 ```bash
 docker compose up -d
 ```
 
-## Detener y eliminar contenedores
-
+## Detener y limpiar contenedores, redes y volúmenes:
 ```bash
-docker compose down
+docker compose down -v
 ```
 
-## Verificar contenedores activos
-
+## Verificar contenedores activos:
 ```bash
 docker ps
-```
-
-## Contenedores esperados
-
-1. mysql-citt
-2. ventas-api
-3. despachos-api
-4. despacho-front
-
----
-
-# Configuración de Nginx como Reverse Proxy 
-
-Nginx centraliza el acceso al sistema y evita problemas de CORS.
-
-```nginx
-server {
-    listen 80;
-
-    location / {
-        root /usr/share/nginx/html;
-        index index.html;
-        try_files $uri /index.html;
-    }
-
-    location /api/ventas {
-        proxy_pass http://10.0.6.83:8080/api/v1/ventas;
-    }
-
-    location /api/despachos {
-        proxy_pass http://10.0.6.83:8081/api/v1/despachos;
-    }
-}
 ```
 
 ---
 
 # Automatización CI/CD con GitHub Actions 
 
-El pipeline automatiza:
-
-## 1. Build Automático
-
-* Compilación del código.
-* Validación de microservicios.
-
-## 2. Containerización
-
-* Construcción automática de imágenes Docker.
-
-## 3. Docker Registry
-
-* Publicación de imágenes en Docker Hub.
-
-## 4. Despliegue Continuo
-
-* Actualización automática de la infraestructura AWS EC2.
-
----
-
-# Operaciones en AWS EC2 
-
-## Conexión SSH
-
-```bash
-ssh -i clave.pem ubuntu@IP_PUBLICA_AWS
-```
-
-## Despliegue del Proyecto
-
-```bash
-cd /home/ubuntu/app
-sudo docker compose up -d
-```
-
-## Ver Logs de Backend
-
-```bash
-sudo docker logs -f ventas-api
-```
-
-## Verificar APIs Localmente
-
-```bash
-curl localhost:8080/api/v1/ventas
-curl localhost:8081/api/v1/despachos
-```
-
----
-
-# Troubleshooting 
-
-## 1. Error 502 Bad Gateway en Nginx
-
-### Problema
-
-Nginx iniciaba antes que los microservicios estuvieran disponibles.
-
-### Solución
-
-* Validación de puertos.
-* Ajuste de `proxy_pass`.
-* Reinicio correcto de contenedores.
-* Configuración del orden de inicio.
-
----
-
-## 2. Error de conexión MySQL
-
-### Error
+El ciclo de vida del desarrollo se automatiza mediante dos pipelines gatillados al hacer push a la rama `deploy`:
 
 ```text
-Host is not allowed to connect to this MySQL server
+Código → Checkout → Configurar AWS → Setup Java → Run Tests (Maven/H2) → Build Docker Images → Push a ECR → Deploy a ECS Fargate
 ```
 
-### Solución
-
-```sql
-ALTER USER 'root'@'%' IDENTIFIED BY 'root';
-GRANT ALL PRIVILEGES ON *.* TO 'root'@'%' WITH GRANT OPTION;
-FLUSH PRIVILEGES;
-```
-
----
-
-## 3. Variables de Entorno no Interpoladas
-
-### Problema
-
-Las variables `${DB_ENDPOINT}` y `${DB_PORT}` no eran reconocidas correctamente.
-
-### Solución
-
-* Corrección de sintaxis en `docker-compose.yml`.
-* Limpieza de caché Docker.
-* Reinicio completo del stack.
-
----
-
-# Funcionamiento General del Sistema 
-
-1. El usuario ingresa mediante la IP pública del servidor.
-2. Nginx recibe las solicitudes HTTP.
-3. Las rutas API son redirigidas a los microservicios.
-4. Spring Boot procesa la lógica del negocio.
-5. MySQL almacena y recupera información.
-6. Los datos regresan en formato JSON al frontend.
-7. React actualiza dinámicamente la interfaz.
+## Etapas del Pipeline de Backend:
+1. **Checkout Code:** Descarga del código fuente del repositorio.
+2. **Configure AWS Credentials:** Autenticación segura mediante secretos guardados en el repositorio (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`).
+3. **Setup Java & Cache:** Configuración del JDK 17 y caché de dependencias Maven.
+4. **Run Unit Tests (Pruebas Automatizadas):** 
+   - Ejecuta `./mvnw test` en Ventas y Despachos.
+   - Utiliza el perfil de pruebas de Spring Boot con **H2 en memoria** (`application-test.properties`) garantizando la ejecución exitosa de pruebas de manera aislada sin requerir la base de datos de producción externa.
+5. **Build & Push a Amazon ECR:** Generación de imágenes optimizadas a partir de los Dockerfiles y publicación en el registro privado ECR.
+6. **Deploy to Amazon ECS Fargate:** Actualización de las definiciones de tarea y despliegue progresivo (Rolling Update) en el clúster ECS, minimizando el downtime.
 
 ---
 
 # Endpoints Disponibles 
 
-## Módulo Ventas 
+El ALB expone los servicios a través del DNS público:
+`http://despachos-alb-1140680746.us-east-1.elb.amazonaws.com`
 
-### Obtener ventas
+## Módulo Ventas
+* **Obtener ventas:** `GET /api/v1/ventas`
+* **Crear venta:** `POST /api/v1/ventas`
+* **Actualizar venta:** `PUT /api/v1/ventas/{id}`
+* **Eliminar venta:** `DELETE /api/v1/ventas/{id}`
 
-```http
-GET /api/v1/ventas
-```
-
-### Crear venta
-
-```http
-POST /api/v1/ventas
-```
-
-### Actualizar venta
-
-```http
-PUT /api/v1/ventas/{id}
-```
-
-### Eliminar venta
-
-```http
-DELETE /api/v1/ventas/{id}
-```
-
----
-
-## Módulo Despachos 
-
-### Obtener despachos
-
-```http
-GET /api/v1/despachos
-```
-
-### Crear despacho
-
-```http
-POST /api/v1/despachos
-```
-
-### Actualizar despacho
-
-```http
-PUT /api/v1/despachos/{id}
-```
-
-### Eliminar despacho
-
-```http
-DELETE /api/v1/despachos/{id}
-```
+## Módulo Despachos
+* **Obtener despachos:** `GET /api/v1/despachos`
+* **Crear despacho:** `POST /api/v1/despachos`
+* **Actualizar despacho:** `PUT /api/v1/despachos/{id}`
+* **Eliminar despacho:** `DELETE /api/v1/despachos/{id}`
 
 ---
 
 # Conclusión 
 
-El proyecto logra implementar exitosamente una arquitectura moderna basada en prácticas DevOps.
+El proyecto logra implementar una arquitectura moderna alineada con las prácticas DevOps. 
 
-La contenerización mediante Docker permite resolver problemas de compatibilidad entre entornos, mientras que GitHub Actions automatiza la integración y despliegue continuo.
-
-La infraestructura desplegada en AWS EC2 entrega escalabilidad, disponibilidad y separación adecuada de responsabilidades entre frontend, backend y base de datos.
-
-Además, el uso de microservicios mejora la mantenibilidad del sistema, facilita futuras ampliaciones y permite una administración independiente de cada componente del proyecto.
+La contenerización mediante Docker resuelve problemas de compatibilidad y dependencias entre entornos. El pipeline de GitHub Actions automatiza el proceso de validación e integración continua al ejecutar pruebas unitarias con bases de datos H2 dedicadas. Finalmente, el despliegue serverless en AWS ECS Fargate y la arquitectura de red VPC garantizan una plataforma escalable, segura y de alta disponibilidad, eliminando la necesidad de gestionar servidores tradicionales.

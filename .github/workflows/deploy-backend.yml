@@ -34,6 +34,26 @@ jobs:
         run: |
           sed -i "s/241843264835/${{ steps.get-account-id.outputs.account_id }}/g" task-definition-backend.json
 
+      # --- RUN TESTS ---
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'maven'
+
+      - name: Run Ventas unit tests
+        run: |
+          cd back-Ventas_SpringBoot/Springboot-API-REST
+          chmod +x mvnw
+          ./mvnw test
+
+      - name: Run Despachos unit tests
+        run: |
+          cd back-Despachos_SpringBoot/Springboot-API-REST-DESPACHO
+          chmod +x mvnw
+          ./mvnw test
+
       # --- BUILD AND PUSH IMAGES ---
       - name: Build, tag, and push Ventas image to Amazon ECR
         uses: docker/build-push-action@v5

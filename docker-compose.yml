@@ -16,6 +16,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      - despachos_net
 
   ventas:
     build:
@@ -33,6 +35,8 @@ services:
       - DB_PASSWORD=root
     ports:
       - "8080:8080" # Expone el puerto 8080 interno de Ventas
+    networks:
+      - despachos_net
 
   despachos:
     build:
@@ -50,6 +54,8 @@ services:
       - DB_PASSWORD=root
     ports:
       - "8081:8081" # <-- CORREGIDO: Va al puerto 8081 interno que definiste en su Dockerfile
+    networks:
+      - despachos_net
 
   frontend:
     build:
@@ -60,7 +66,13 @@ services:
       - ventas
       - despachos
     ports:
-      - "80:8080" # <-- CORREGIDO: Mapea el puerto 80 externo de AWS al 8080 interno de Nginx (Mínimo Privilegio)
+      - "80:8080" # <-- CORREGIDO: Mapea el puerto 80 externo de AWS al 8080 interno de Nginx (Mnimo Privilegio)
+    networks:
+      - despachos_net
 
 volumes:
   mysql_data:
+
+networks:
+  despachos_net:
+    driver: bridge
