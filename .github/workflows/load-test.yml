@@ -1,0 +1,177 @@
+name: Load Test + Monitor Autoscaling ECS
+
+on:
+  workflow_dispatch:
+    inputs:
+      requests_por_ronda:
+        description: "Requests paralelos por ronda"
+        required: true
+        default: "50"
+      total_rondas:
+        description: "Total de rondas de carga"
+        required: true
+        default: "10"
+
+jobs:
+  # ═══════════════════════════════════════════════════════════════════════════
+  # JOB 1 — Estado del cluster ANTES de la prueba
+  # ═══════════════════════════════════════════════════════════════════════════
+  estado-inicial:
+    name: "📊 Estado Inicial del Cluster"
+    runs-on: ubuntu-latest
+    steps:
+      - name: "🔐 Configurar credenciales AWS"
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token:     ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region:            ${{ secrets.AWS_REGION }}
+
+      - name: "📋 Mostrar estado inicial del clúster"
+        run: |
+          echo "================================================================"
+          echo "  📊 ESTADO INICIAL — $(date '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "================================================================"
+          CLUSTER=$(aws ecs list-clusters --query 'clusterArns[0]' --output text)
+          echo "Cluster: $(echo $CLUSTER | cut -d'/' -f2)"
+          echo ""
+
+          echo "─── Servicios ───────────────────────────────────────────────"
+          aws ecs describe-services \
+            --cluster $CLUSTER \
+            --services $(aws ecs list-services --cluster $CLUSTER --query 'serviceArns' --output text) \
+            --query 'services[*].{Servicio:serviceName, Deseado:desiredCount, Corriendo:runningCount, Pendiente:pendingCount}' \
+            --output table
+
+          echo ""
+          echo "─── Políticas de Auto Scaling ───────────────────────────────"
+          aws application-autoscaling describe-scalable-targets \
+            --service-namespace ecs \
+            --query 'ScalableTargets[*].{Recurso:ResourceId, Min:MinCapacity, Max:MaxCapacity}' \
+            --output table 2>/dev/null || echo "  (sin políticas de autoscaling configuradas)"
+
+          echo ""
+          echo "─── Target Groups ALB ───────────────────────────────────────"
+          aws elbv2 describe-target-groups \
+            --query 'TargetGroups[*].{Nombre:TargetGroupName, Puerto:Port, Targets:TargetType}' \
+            --output table
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # JOB 2 — Stress Test (carga masiva)
+  # ═══════════════════════════════════════════════════════════════════════════
+  stress-test:
+    name: "🔥 Stress Test — Saturar el clúster"
+    needs: estado-inicial
+    runs-on: ubuntu-latest
+    steps:
+      - name: "📦 Instalar herramienta de carga (hey)"
+        run: |
+          curl -sSL https://hey-release.s3.us-east-2.amazonaws.com/hey_linux_amd64 -o hey
+          chmod +x hey
+          echo "✅ hey instalado: $(./hey --version 2>&1 | head -1 || echo 'ok')"
+
+      - name: "🔥 Ejecutar stress test — GET /api/v1/ventas"
+        run: |
+          RONDAS=${{ github.event.inputs.total_rondas }}
+          PARALLEL=${{ github.event.inputs.requests_por_ronda }}
+          TOTAL=$((RONDAS * PARALLEL))
+          URL="http://despachos-alb-1140680746.us-east-1.elb.amazonaws.com/api/v1/ventas"
+
+          echo "================================================================"
+          echo "  🔥 STRESS TEST — $(date '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "================================================================"
+          echo "  URL:              $URL"
+          echo "  Requests totales: $TOTAL"
+          echo "  Concurrencia:     $PARALLEL"
+          echo "  Duración aprox:   $RONDAS segundos"
+          echo "================================================================"
+          echo ""
+
+          # Ejecutar hey: N requests totales con C concurrentes
+          ./hey -n $TOTAL -c $PARALLEL -m GET "$URL" || true
+
+      - name: "🔥 Ejecutar stress test — POST /api/v1/ventas"
+        run: |
+          RONDAS=${{ github.event.inputs.total_rondas }}
+          PARALLEL=${{ github.event.inputs.requests_por_ronda }}
+          TOTAL=$((RONDAS * PARALLEL))
+          URL="http://despachos-alb-1140680746.us-east-1.elb.amazonaws.com/api/v1/ventas"
+
+          echo "  Lanzando $TOTAL POSTs con concurrencia $PARALLEL..."
+
+          ./hey -n $TOTAL -c $PARALLEL -m POST \
+            -H "Content-Type: application/json" \
+            -d '{"direccionCompra":"Stress Test Load","valorCompra":1,"fechaCompra":"2026-07-05","despachoGenerado":false}' \
+            "$URL" || true
+
+  # ═══════════════════════════════════════════════════════════════════════════
+  # JOB 3 — Estado del clúster DESPUÉS de la prueba
+  # ═══════════════════════════════════════════════════════════════════════════
+  estado-final:
+    name: "📊 Estado Final + Escalado Observado"
+    needs: stress-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: "🔐 Configurar credenciales AWS"
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token:     ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region:            ${{ secrets.AWS_REGION }}
+
+      - name: "📊 Estado final del clúster tras la carga"
+        run: |
+          echo "================================================================"
+          echo "  📊 ESTADO FINAL — $(date '+%Y-%m-%d %H:%M:%S UTC')"
+          echo "================================================================"
+          CLUSTER=$(aws ecs list-clusters --query 'clusterArns[0]' --output text)
+
+          echo ""
+          echo "─── Servicios después de la carga ───────────────────────────"
+          aws ecs describe-services \
+            --cluster $CLUSTER \
+            --services $(aws ecs list-services --cluster $CLUSTER --query 'serviceArns' --output text) \
+            --query 'services[*].{Servicio:serviceName, Deseado:desiredCount, Corriendo:runningCount, Pendiente:pendingCount}' \
+            --output table
+
+          echo ""
+          echo "─── Actividades de Auto Scaling registradas ─────────────────"
+          aws application-autoscaling describe-scaling-activities \
+            --service-namespace ecs \
+            --query 'ScalingActivities[0:10].{Descripcion:Description, Estado:StatusCode, Inicio:StartTime}' \
+            --output table 2>/dev/null || echo "  (sin actividades de scaling registradas)"
+
+          echo ""
+          echo "─── Health de targets ALB ───────────────────────────────────"
+          aws elbv2 describe-target-groups \
+            --query 'TargetGroups[*].TargetGroupArn' --output text | tr '\t' '\n' | while read tg; do
+              TG=$(aws elbv2 describe-target-groups --target-group-arns $tg \
+                --query 'TargetGroups[0].TargetGroupName' --output text)
+              echo "  Target Group: $TG"
+              aws elbv2 describe-target-health --target-group-arn $tg \
+                --query 'TargetHealthDescriptions[*].{Target:Target.Id, Puerto:Target.Port, Estado:TargetHealth.State}' \
+                --output table
+            done
+
+          echo ""
+          echo "─── Métricas CloudWatch (CPU últimos 10 min) ─────────────────"
+          START=$(date -u -d '10 minutes ago' '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || date -u -v-10M '+%Y-%m-%dT%H:%M:%SZ')
+          END=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+          aws cloudwatch get-metric-statistics \
+            --namespace AWS/ECS \
+            --metric-name CPUUtilization \
+            --dimensions Name=ClusterName,Value=$(echo $CLUSTER | cut -d'/' -f2) \
+            --start-time $START \
+            --end-time $END \
+            --period 60 \
+            --statistics Average Maximum \
+            --query 'Datapoints[*].{Tiempo:Timestamp, Promedio:Average, Maximo:Maximum}' \
+            --output table 2>/dev/null || echo "  (sin datos de CloudWatch disponibles)"
+
+          echo ""
+          echo "================================================================"
+          echo "  ✅ PRUEBA DE CARGA COMPLETADA"
+          echo "  🌐 http://despachos-alb-1140680746.us-east-1.elb.amazonaws.com"
+          echo "================================================================"
