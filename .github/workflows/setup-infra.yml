@@ -1,0 +1,25 @@
+name: Setup AWS ECS Infrastructure
+
+on:
+  workflow_dispatch: # Permite disparar manualmente desde la UI de GitHub Actions
+
+jobs:
+  setup-infra:
+    name: "🛠️ Provisioning Infrastructure"
+    runs-on: ubuntu-latest
+    steps:
+      - name: "📥 Checkout del código"
+        uses: actions/checkout@v4
+
+      - name: "🔐 Configurar credenciales AWS"
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id:     ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token:     ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region:            ${{ secrets.AWS_REGION }}
+
+      - name: "🛠️ Ejecutar script de aprovisionamiento en PowerShell Core"
+        run: |
+          chmod +x ./setup_infrastructure.ps1
+          pwsh ./setup_infrastructure.ps1

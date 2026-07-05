@@ -6,7 +6,7 @@ $ErrorActionPreference = "Stop"
 
 # Configuration variables
 $Region = "us-east-1"
-$AccountId = "241843264835"
+$AccountId = (aws sts get-caller-identity --query Account --output text).Trim()
 $ClusterName = "despachos-cluster"
 $LabRoleArn = "arn:aws:iam::$AccountId:role/LabRole"
 $EcrRegistry = "$AccountId.dkr.ecr.$Region.amazonaws.com"
